@@ -23,7 +23,7 @@ import useTheme from '../../hooks/useTheme';
 import useMediaQuery from '../../hooks/useMediaQuery';
 import { BELOW_LG_QUERY } from '../breakpoints';
 import { EASE } from '../motion';
-import { hostZone, isoInstant, zoneRecord, type HostZone } from '../../lib/bookingRules';
+import { MEETING_MS, hostZone, isoInstant, meetingLength, zoneRecord, type HostZone } from '../../lib/bookingRules';
 import { COLLECTIONS } from '../../lib/collections';
 import { meetingStart, slotOnHostClock, slotOccupied, cancelRequest, calendarErrorText } from './meetings';
 import MailFailures from './MailFailures';
@@ -50,6 +50,8 @@ interface Meeting {
     date: Date;
     /** When it starts: the stored UTC instant. */
     startMs: number;
+    /** How long it runs: an hour unless it stores its own end (the MCP can book other lengths). */
+    lengthMs: number;
     email?: string;
     link?: string;
     reason?: string;
@@ -175,6 +177,7 @@ const DCanary = () => {
                 time: slot.time,
                 date: slot.date,
                 startMs: slot.startMs,
+                lengthMs: meetingLength(m) ?? MEETING_MS,
                 email: m.Email,
                 link: m.MeetingLink,
                 reason: m["What For"],
@@ -414,8 +417,9 @@ const DCanary = () => {
                 showAlert({ type: 'error', message: `"${editingMeeting.time}" is not a time this can read.` });
                 return;
             }
+            // A reschedule keeps the session's length.
             const start = new Date(startMs);
-            const end = new Date(startMs + 3600000);
+            const end = new Date(startMs + editingMeeting.lengthMs);
 
             // Only a session with a linked event is moved in the calendar. One without an
             // id is updated in the app alone: finding its event by search could move or
@@ -443,7 +447,14 @@ const DCanary = () => {
 
             // The new start is stored as an instant, with the clock it was picked on.
             const updatePayload: Record<string, unknown> = { Name: editingMeeting.title };
-            if (isTimeChanged || isDateChanged) Object.assign(updatePayload, { start: isoInstant(startMs), ...zoneRecord(hostClock) });
+            if (isTimeChanged || isDateChanged) {
+                Object.assign(updatePayload, {
+                    start: isoInstant(startMs),
+                    ...zoneRecord(hostClock),
+                    // The end moves with the start; an hour-long session stores none.
+                    end: editingMeeting.lengthMs === MEETING_MS ? deleteField() : isoInstant(end.getTime()),
+                });
+            }
 
             // Personal is the absence of a category, so picking it deletes the field
             // rather than storing the sentinel id - keeps one representation, not two.
@@ -1704,11 +1715,7 @@ const DCanary = () => {
                                                     </div>
                                                     <div className="gap-1.5" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(88px, 1fr))' }}>
                                                         {TIME_OPTIONS.map((time) => {
-                                                            const isTaken = meetings.some(m =>
-                                                                m.id !== editingMeeting.id &&
-                                                                m.date.toDateString() === editingMeeting.date.toDateString() &&
-                                                                m.time === time
-                                                            );
+                                                            const isTaken = slotOccupied({ ...editingMeeting, time }, meetings, hostClock);
                                                             const on = editingMeeting.time === time;
                                                             return (
                                                                 <button

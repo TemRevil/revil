@@ -433,6 +433,18 @@ describe("bookings", () => {
     expect(meetings()).toHaveLength(2);
   });
 
+  it("checks a longer meeting over its whole length, and a long stored one from its start", async () => {
+    const twoHours = 2 * 3_600_000;
+    // A two-hour meeting from 10:00 runs into an 11:30 one; a one-hour meeting would not.
+    await saveMeeting(db, { id: "late", patch: at(TEN + 90 * 60_000), startMs: TEN + 90 * 60_000, isNew: true });
+    expect(await saveMeeting(db, { id: "long", patch: at(TEN), startMs: TEN, lengthMs: twoHours, isNew: true })).toBe("clash");
+    expect(await saveMeeting(db, { id: "short", patch: at(TEN), startMs: TEN, isNew: true })).toBe("saved");
+    // A three-hour meeting stored from 06:00 still holds 08:30.
+    const SIX = TEN - 4 * 3_600_000;
+    await saveMeeting(db, { id: "morning", patch: { ...at(SIX), end: new Date(SIX + 3 * 3_600_000).toISOString() }, startMs: SIX, lengthMs: 3 * 3_600_000, isNew: true });
+    expect(await saveMeeting(db, { id: "x", patch: at(SIX + 150 * 60_000), startMs: SIX + 150 * 60_000, isNew: true })).toBe("clash");
+  });
+
   it("lets a booking be rescheduled onto its own slot, and refuses a missing one", async () => {
     await saveMeeting(db, { id: "a", patch: at(TEN), startMs: TEN, isNew: true });
     expect(await saveMeeting(db, { id: "a", patch: { Name: "Renamed" }, startMs: TEN, isNew: false })).toBe("saved");

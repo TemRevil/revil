@@ -71,20 +71,24 @@ describe("public busy slots", () => {
     { start: "2026-10-30T07:00:00.000Z", MeetingLink: "https://meet.google.com/abc", timeZone: "Africa/Cairo" },
     { start: "2026-10-27T11:30:00.000Z" }, // started 30 minutes ago, still running
     { start: "2026-10-28T07:00:00.000Z" },
+    { start: "2026-10-27T06:00:00.000Z", end: "2026-10-27T14:00:00.000Z" }, // an eight-hour meeting, still running
+    { start: "2026-10-29T07:00:00.000Z", end: "2026-10-29T09:30:00.000Z", Name: "Long guest" },
     { Date: "29/10/2026", Time: "09:00 AM" }, // the old shape: never published
     null,
   ];
 
-  it("publishes only meetings that have not ended, in time order, with nothing but the start", () => {
+  it("publishes only meetings that have not ended, in time order, with nothing but the start and a longer one's end", () => {
     expect(futureSlots(meetings, now)).toEqual([
+      { start: "2026-10-27T06:00:00.000Z", end: "2026-10-27T14:00:00.000Z" },
       { start: "2026-10-27T11:30:00.000Z" },
       { start: "2026-10-28T07:00:00.000Z" },
+      { start: "2026-10-29T07:00:00.000Z", end: "2026-10-29T09:30:00.000Z" },
       { start: "2026-10-30T07:00:00.000Z" },
     ]);
   });
 
-  it("queries from one meeting length back, so a meeting still running is included", () => {
-    expect(upcomingFrom(now)).toBe("2026-10-27T11:00:00.000Z");
+  it("queries from the longest meeting length back, so a long meeting still running is included", () => {
+    expect(upcomingFrom(now)).toBe("2026-10-27T04:00:00.000Z");
   });
 });
 

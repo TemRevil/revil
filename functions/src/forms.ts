@@ -3,7 +3,7 @@
  * index.ts so they can be tested without Firebase.
  */
 import {
-  DAY_MS, MEETING_MS, dayIndexAt, isUpcoming, offsetAt, isoInstant, slotStart, wallClock, zonedInstant,
+  DAY_MS, MAX_MEETING_MS, MEETING_MS, dayIndexAt, isUpcoming, offsetAt, isoInstant, slotEnd, slotStart, wallClock, zonedInstant,
   type AvailabilityConfig, type BookedSlot, type HostZone,
 } from "./booking.js";
 
@@ -98,14 +98,17 @@ export function visitorOffset(v: unknown): number | null {
 
 /**
  * What Settings/BookedSlots publishes: the start of each meeting that has not ended yet,
- * in time order - no names, emails, links, and no history of past calls.
+ * and its end when it is not an hour long, in time order - no names, emails, links, and
+ * no history of past calls.
  */
-export function futureSlots(meetings: Array<BookedSlot | null | undefined>, nowMs: number): Array<{ start: string }> {
+export function futureSlots(
+  meetings: Array<BookedSlot | null | undefined>, nowMs: number,
+): Array<{ start: string; end?: string }> {
   return meetings
     .filter((m): m is BookedSlot => !!m && isUpcoming(m, nowMs))
-    .map((m) => slotStart(m) as number)
-    .sort((a, b) => a - b)
-    .map((at) => ({ start: isoInstant(at) }));
+    .map((m) => [slotStart(m) as number, slotEnd(m) as number])
+    .sort((a, b) => a[0] - b[0])
+    .map(([at, end]) => (end - at === MEETING_MS ? { start: isoInstant(at) } : { start: isoInstant(at), end: isoInstant(end) }));
 }
 
 const GRID_MS = 15 * 60_000;
@@ -152,5 +155,5 @@ export function busyBlocks(
 
 /** Where the query for meetings that have not ended yet starts: anything starting after this. */
 export function upcomingFrom(nowMs: number): string {
-  return isoInstant(nowMs - MEETING_MS);
+  return isoInstant(nowMs - MAX_MEETING_MS);
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     DAY_MS, MEETING_MS, bookingRefusal, customTimeRefusal, dayIndex, hostTimeToInstant, hostWallClock, hostZone,
-    isTaken, isTimeZone, isUpcoming, isoInstant, offsetAt, parseAvailability,
+    isTaken, isTimeZone, isUpcoming, isoInstant, meetingLength, offsetAt, parseAvailability,
     presetSlotsForDay, slotStart, zoneRecord, zonedInstant, type DayContext,
 } from './bookingRules';
 
@@ -35,6 +35,21 @@ describe('isTaken', () => {
     it('leaves the hours either side free', () => {
         expect(isTaken(at(JAN15, 9, 0, 2), meetings)).toBe(false);
         expect(isTaken(at(JAN15, 11, 0, 2), meetings)).toBe(false);
+    });
+
+    it('checks a longer new meeting over its whole length', () => {
+        const twoHours = 2 * 3600000;
+        expect(isTaken(at(JAN15, 8, 30, 2), meetings)).toBe(false);
+        expect(isTaken(at(JAN15, 8, 30, 2), meetings, twoHours)).toBe(true);
+        expect(isTaken(at(JAN15, 8, 0, 2), meetings, twoHours)).toBe(false);
+    });
+
+    it('holds a stored meeting with its own end for that whole length', () => {
+        const long = [{ start: isoInstant(at(JAN15, 10, 0, 2)), end: isoInstant(at(JAN15, 12, 30, 2)) }];
+        expect(isTaken(at(JAN15, 12, 15, 2), long)).toBe(true);
+        expect(isTaken(at(JAN15, 12, 30, 2), long)).toBe(false);
+        expect(meetingLength(long[0])).toBe(150 * 60000);
+        expect(meetingLength(meetings[0])).toBe(MEETING_MS);
     });
 
     it('ignores meetings it cannot read, the old Date and Time strings included', () => {
