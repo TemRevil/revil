@@ -46,7 +46,8 @@ import {
   projectPaymentStatus, projectReceived, accountBalance,
 } from "./money";
 import {
-  parseAvailability, hostWallClock, hostZone, isoInstant, offsetAt, slotStart, zoneRecord, MEETING_MS, type HostZone,
+  parseAvailability, hostWallClock, hostZone, isoInstant, meetingLength, offsetAt, slotStart, zoneRecord,
+  MAX_MEETING_MINUTES, MEETING_MS, MIN_MEETING_MINUTES, type HostZone,
 } from "./booking";
 import { COLLECTIONS } from "./collections";
 import { HELLO_EMAIL, resendKey, smtpUser } from "./mail";
@@ -78,6 +79,9 @@ const SITE_URL = (process.env.MCP_SITE_URL || "https://temrevil.com").replace(/\
 
 /** How long a subject's admin status is trusted between Firebase Auth lookups on MCP calls. */
 const ADMIN_CHECK_TTL_MS = 5 * 60 * 1000;
+
+/** A booking's length in whole minutes, as add_booking and update_booking take it. */
+const duration = z.number().int().min(MIN_MEETING_MINUTES).max(MAX_MEETING_MINUTES);
 
 /** The treasury's own default currency (DEFAULT_CONFIG.defaultCurrency in src/lib/treasury.ts). */
 const DEFAULT_TREASURY_CURRENCY: Currency = "USD";
@@ -253,6 +257,7 @@ export function buildInstructions(t: TimeInfo, cfg: McpCfg, scope: string): stri
           "    • Pass `meetingLink` only when the owner wants a link they already have (Zoom etc.) instead; then no event is made. Never invent or guess a link.",
           "    • Omit `email` only for an in-person / phone booking, or when the owner says so: no event, no link, no guest email.",
           "  Pass date as YYYY-MM-DD and time as 24-hour HH:MM in the owner's timezone. add_booking marks the slot busy on the public calendar and emails the owner. A slot that collides with an existing booking is refused; check list_bookings first.",
+          "  LENGTH: a meeting lasts 60 minutes unless you pass `durationMinutes` (15 to 480). When the owner gives a length or an end time (\"a 30 minute call\", \"10 to 12:30\"), pass it; never round it to an hour. update_booking changes the length of an existing booking the same way, and its Calendar event follows. Say the length back to the owner in your reply.",
           "- PAST DATES (add_booking / update_booking): a date before today is refused by default. Recording a meeting that already happened - or correcting one onto a past day - is possible ONLY here over MCP, and ONLY with the owner's explicit go-ahead: state the exact past date back to them, wait for a clear yes, and only then repeat the call with allowPast: true. Never set allowPast just to clear an error, and never assume a past date was intended - it is far more often a stale clock, so re-check get_current_time first. The public booking form on the site can never book a past slot.",
           "- CATEGORIES (list_categories): every booking sits in one - the owner's own buckets (a company, a client, a side project) or the built-in \"Personal\", which is where anything booked from the public site lands. Read list_categories before setting one and pass an EXACT name from it; never invent a category. Creating, renaming and deleting categories happens in the dashboard (Canary → Options) only, so if the one they want does not exist, say so and let them add it there.",
           "  If the owner did not say which category a booking belongs to, ASK before creating it - list their categories and let them pick, including \"Personal\". Do not quietly fall back to Personal because it is the default, and do not infer the category from the guest's name, email domain or the reason: a booking filed in the wrong bucket is worse than one question. The same goes for anything else they left unsaid on a write - a missing time, an unclear guest, a meeting link you were not given: ask, never invent.",
@@ -799,7 +804,7 @@ export function registerTools(server: McpServerInstance, cfg: McpCfg, time: Time
     });
 
   server.registerTool("list_bookings",
-    { title: "List bookings", description: "Scheduled meetings/calls booked through the site. Each has `start` (the UTC instant) and `date` / `time` on the owner's clock (YYYY-MM-DD, 24-hour HH:MM), the same formats add_booking and update_booking take.", inputSchema: {}, annotations: { readOnlyHint: true } },
+    { title: "List bookings", description: "Scheduled meetings/calls booked through the site. Each has `start` (the UTC instant), `date` / `time` on the owner's clock (YYYY-MM-DD, 24-hour HH:MM), the same formats add_booking and update_booking take, and `durationMinutes`.", inputSchema: {}, annotations: { readOnlyHint: true } },
     async () => {
       const [snap, cats, zone] = await Promise.all([entries("meetings").get(), readCategories(), hostClock()]);
       // Guests from the public form write their own name, email and reason.
@@ -815,6 +820,7 @@ export function registerTools(server: McpServerInstance, cfg: McpCfg, time: Time
             ...markUntrusted(entry, ["Name", "Email", "What For", "UserLocalTime"]),
             date: when.date,
             time: when.time,
+            durationMinutes: at === null ? null : (meetingLength(entry) as number) / 60000,
             category: categoryName(cats, entry.Category),
           };
         }),
@@ -1083,12 +1089,14 @@ export function registerTools(server: McpServerInstance, cfg: McpCfg, time: Time
         "`category` files the booking under one of the owner's categories - call list_categories first and pass an EXACT name from it. " +
         "If the owner has not said which category this booking is for, ASK them and wait for an answer before calling: show the list and let them choose, \"Personal\" included. Omitting it silently files the booking as Personal, which is a real choice, not a safe default. " +
         "Pass `date` as YYYY-MM-DD and `time` as 24-hour HH:MM in the owner's timezone. " +
-        "A time that collides with another booking is refused, by the same rule as the public booking form. " +
+        "`durationMinutes` sets how long it runs (15 to 480; omit for 60): pass the length the owner gives, never round it to an hour. " +
+        "A time that collides with another booking (over the whole length) is refused, by the same rule as the public booking form. " +
         "It marks the slot busy on the public calendar and emails the owner. A backdated booking never gets an event.",
       inputSchema: {
         name: z.string().min(1).describe("Guest name"),
         date: z.string().refine(isValidYmd, INVALID_DATE).describe("YYYY-MM-DD in the owner's timezone"),
         time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).describe("24-hour HH:MM in the owner's timezone"),
+        durationMinutes: duration.optional().describe("How long the meeting runs, in minutes (15 to 480). Omit for the usual 60."),
         email: z.string().email().optional().describe("Guest email - gets a Calendar invite with a Google Meet link and a confirmation email with the link. Ask the owner for it if not given."),
         reason: z.string().optional().describe("What the call is for"),
         meetingLink: z.string().url().optional().describe("An existing meeting URL to use instead of a generated Meet link (no Calendar event is made). Usually omit."),
@@ -1128,11 +1136,15 @@ export function registerTools(server: McpServerInstance, cfg: McpCfg, time: Time
       const zone = await hostClock();
       const startMs = ownerInstant(a.date, a.time, zone);
       const shown = hostWallClock(startMs, zone);
+      const lengthMs = a.durationMinutes === undefined ? MEETING_MS : a.durationMinutes * 60000;
+      const endMs = startMs + lengthMs;
 
       const id = `${now()}_${rand(4)}`;
       const payload = {
         Name: a.name,
         start: isoInstant(startMs),
+        // An hour is the absence of `end`, as on every public booking.
+        ...(lengthMs !== MEETING_MS ? { end: isoInstant(endMs) } : {}),
         ...zoneRecord(zone),
         ...(a.email ? { Email: a.email } : {}),
         ...(a.reason ? { "What For": a.reason } : {}),
@@ -1156,14 +1168,14 @@ export function registerTools(server: McpServerInstance, cfg: McpCfg, time: Time
         const calendar = ownerCalendar();
         // The owner picked this time, so their own busy calendar is a warning, not a refusal.
         try {
-          if ((await calendar.busy(startMs, startMs + MEETING_MS)).length) {
+          if ((await calendar.busy(startMs, endMs)).length) {
             busyNote = "This overlaps something already in the owner's Google Calendar. Tell the owner.";
           }
         } catch { /* only a warning: the booking goes ahead */ }
         const email = a.email;
-        const r = await bookWithCalendar(db(), { id, patch: payload, startMs }, {
+        const r = await bookWithCalendar(db(), { id, patch: payload, startMs, lengthMs }, {
           create: () => calendar.createEvent({
-            bookingId: id, name: a.name, email, startTime: isoInstant(startMs), endTime: isoInstant(startMs + MEETING_MS),
+            bookingId: id, name: a.name, email, startTime: isoInstant(startMs), endTime: isoInstant(endMs),
           }),
           cancel: async (eventId) => (await calendar.cancelEvent(eventId ?? eventIdFor(id))) === "ok",
         });
@@ -1182,11 +1194,11 @@ export function registerTools(server: McpServerInstance, cfg: McpCfg, time: Time
       } else {
         // Checked against the stored meetings and written in one transaction, by the
         // same collision rule as the public booking form.
-        const saved = await saveMeeting(db(), { id, patch: payload, startMs, isNew: true });
+        const saved = await saveMeeting(db(), { id, patch: payload, startMs, lengthMs, isNew: true });
         if (saved === "clash") return clash();
       }
       return ok({
-        status: "booked", id, start: payload.start, date: a.date, time: a.time, category: categoryLabel,
+        status: "booked", id, start: payload.start, date: a.date, time: a.time, durationMinutes: lengthMs / 60000, category: categoryLabel,
         hasMeetingLink: !!meetingLink, ...(meetingLink ? { meetingLink } : {}),
         guestEmailed: !!a.email,
         ...(busyNote ? { calendarWarning: busyNote } : {}),
@@ -1213,17 +1225,18 @@ export function registerTools(server: McpServerInstance, cfg: McpCfg, time: Time
       description:
         "Change an existing booking by id (get ids from list_bookings). PARTIAL update: only the fields you " +
         "pass change, anything omitted is left as-is. Use it to reschedule (pass `date` and/or `time`), fix the " +
-        "guest's name/email, edit the reason, or attach a meeting link you already have. " +
+        "guest's name/email, edit the reason, attach a meeting link you already have, or change how long it runs (`durationMinutes`). " +
         "ALWAYS call get_current_time first and derive `date` from it - a date before today is rejected unless you pass `allowPast`. " +
         "Moving a booking onto a day that has already passed is owner-authorised only: confirm the exact date with the owner, get a clear yes, THEN call again with allowPast: true. " +
         "`category` refiles the booking - call list_categories first and pass an EXACT name from it, or \"Personal\" to clear it. " +
-        "Rescheduling onto a time that collides with another booking is refused. " +
-        "Rescheduling also MOVES the matching Google Calendar event, so the guest's invite follows. " +
+        "Rescheduling (or lengthening) onto a time that collides with another booking is refused. A move keeps the booking's length unless you pass `durationMinutes`. " +
+        "Rescheduling or a new length also MOVES the matching Google Calendar event, so the guest's invite follows. " +
         "Check `calendar` in the result: if it did not succeed, tell the owner to fix that event from the dashboard.",
       inputSchema: {
         id: z.string().min(1).describe("booking id (see list_bookings)"),
         date: z.string().refine(isValidYmd, INVALID_DATE).optional().describe("new date, YYYY-MM-DD in the owner's timezone"),
         time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional().describe("new time, 24-hour HH:MM in the owner's timezone"),
+        durationMinutes: duration.optional().describe("new length in minutes (15 to 480); omitted keeps the current length"),
         name: z.string().min(1).optional().describe("guest name"),
         email: z.string().email().optional().describe("guest email"),
         reason: z.string().optional().describe("what the call is for"),
@@ -1267,7 +1280,10 @@ export function registerTools(server: McpServerInstance, cfg: McpCfg, time: Time
       // booking's current value there.
       const zone = await hostClock();
       const oldStart = slotStart(existing);
+      const oldLength = meetingLength(existing) ?? MEETING_MS;
+      const lengthMs = a.durationMinutes === undefined ? oldLength : a.durationMinutes * 60000;
       const slotMoved = !!(a.date || a.time);
+      const lengthChanged = lengthMs !== oldLength;
       let startMs: number | null = null;
       if (slotMoved) {
         const was = oldStart === null ? null : ownerYmdHm(oldStart, zone);
@@ -1277,7 +1293,12 @@ export function registerTools(server: McpServerInstance, cfg: McpCfg, time: Time
         startMs = ownerInstant(date, at, zone);
         patch.start = isoInstant(startMs);
         Object.assign(patch, zoneRecord(zone));
+      } else if (lengthChanged) {
+        if (oldStart === null) return fail("This booking has no readable start time, so pass `date` and `time` with the new length.");
+        startMs = oldStart;
       }
+      // The end moves with the start, so a rescheduled meeting keeps its length.
+      if (startMs !== null) patch.end = lengthMs === MEETING_MS ? FieldValue.delete() : isoInstant(startMs + lengthMs);
       if (!Object.keys(patch).length) return fail("Nothing to update - pass at least one field to change.");
 
       // Move the calendar event when the slot (or the guest's details) actually changed.
@@ -1288,14 +1309,14 @@ export function registerTools(server: McpServerInstance, cfg: McpCfg, time: Time
 
       // Saved first, in one transaction with the collision check (only when the slot
       // moves), so the calendar event never follows a move that was refused.
-      const saved = await saveMeeting(db(), { id: a.id, patch, startMs, isNew: false });
+      const saved = await saveMeeting(db(), { id: a.id, patch, startMs, lengthMs, isNew: false });
       if (saved === "missing") return fail(`No booking with id ${a.id}. Use list_bookings to find the right id.`);
       if (saved === "clash") {
         return fail(`${finalWhen?.date} at ${finalWhen?.time} collides with another booking. Check list_bookings and pick a free time.`);
       }
 
       let calendar = "no calendar event attached to this booking";
-      if (existing.GoogleEventId && (slotMoved || patch.Name || patch.Email)) {
+      if (existing.GoogleEventId && (slotMoved || lengthChanged || patch.Name || patch.Email)) {
         const start = finalStart === null ? null : new Date(finalStart);
         if (!start) {
           calendar = "Could not read the booking's stored start time, so the calendar event was left alone.";
@@ -1306,13 +1327,13 @@ export function registerTools(server: McpServerInstance, cfg: McpCfg, time: Time
             name: finalName,
             email: finalEmail,
             startTime: start.toISOString(),
-            endTime: new Date(start.getTime() + MEETING_MS).toISOString(),
+            endTime: new Date(start.getTime() + lengthMs).toISOString(),
           }));
           calendar = r.ok
             ? "Google Calendar event updated - the guest's invite now shows the new details."
             : `Google Calendar event NOT updated (${r.error}). Tell the owner to fix it from the dashboard.`;
         }
-      } else if (slotMoved && existing.MeetingLink) {
+      } else if ((slotMoved || lengthChanged) && existing.MeetingLink) {
         // A booking with a link but no stored event id (e.g. added over MCP): nothing to move.
         calendar = "This booking has a meeting link but no Google Calendar event id, so nothing was moved. Tell the owner to check it in the dashboard.";
       }
@@ -1324,6 +1345,7 @@ export function registerTools(server: McpServerInstance, cfg: McpCfg, time: Time
         start: finalStart === null ? null : isoInstant(finalStart),
         date: finalWhen?.date ?? null,
         time: finalWhen?.time ?? null,
+        durationMinutes: lengthMs / 60000,
         calendar,
         ...(categoryLabel ? { category: categoryLabel } : {}),
         ...(a.date && a.date < time.date ? { backdated: true, note: `Moved to ${a.date}, which is in the past (today is ${time.date}).` } : {}),

@@ -51,6 +51,15 @@ describe('slotOccupied', () => {
         expect(slotOccupied({ id: 'b', date: at(2027, 3, 6), time: '09:00 AM' }, meetings, 2)).toBe(false);
     });
 
+    it('checks each meeting over its own length', () => {
+        // 'a' runs 09:00 to 10:30, so it still holds 10:00; a two-hour meeting from 07:30 runs into it.
+        const long = [{ ...meetings[0], lengthMs: 90 * 60000 }, meetings[1]];
+        expect(slotOccupied({ id: 'c', date: at(2027, 3, 5), time: '10:00 AM' }, long, 2)).toBe(true);
+        expect(slotOccupied({ id: 'c', date: at(2027, 3, 5), time: '10:00 AM' }, meetings, 2)).toBe(false);
+        expect(slotOccupied({ id: 'c', date: at(2027, 3, 5), time: '07:30 AM', lengthMs: 2 * 3600000 }, meetings, 2)).toBe(true);
+        expect(slotOccupied({ id: 'c', date: at(2027, 3, 5), time: '07:00 AM', lengthMs: 2 * 3600000 }, meetings, 2)).toBe(false);
+    });
+
     it('counts a one-hour overlap, not only the same start', () => {
         expect(slotOccupied({ id: 'c', date: at(2027, 3, 5), time: '09:30 AM' }, meetings, 2)).toBe(true);
         expect(slotOccupied({ id: 'c', date: at(2027, 3, 5), time: '10:00 AM' }, meetings, 'Africa/Cairo')).toBe(false);

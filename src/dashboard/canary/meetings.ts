@@ -3,11 +3,11 @@
  * can be tested. Times follow the public booking rules (lib/bookingRules.ts): a meeting
  * stores the UTC instant it starts (`start`), and the tab shows it on the owner's clock
  * (hostZone: an IANA name, or a fixed offset for an older Availability doc). One
- * definition turns a picked day and time into an instant and decides whether a one-hour
- * slot overlaps another.
+ * definition turns a picked day and time into an instant and decides whether a meeting
+ * (an hour long unless it stores its own end) overlaps another.
  */
 import {
-    dayIndex, hostTimeToInstant, hostWallClock, isTaken, isoInstant, slotStart, type HostZone,
+    MEETING_MS, dayIndex, hostTimeToInstant, hostWallClock, isTaken, isoInstant, slotStart, type HostZone,
 } from '../../lib/bookingRules';
 
 interface MeetingSlot {
@@ -18,6 +18,8 @@ interface MeetingSlot {
     time: string;
     /** When it starts, as a UTC instant. */
     startMs: number;
+    /** How long it runs. Absent: an hour. */
+    lengthMs?: number;
     googleEventId?: string;
 }
 
@@ -35,13 +37,15 @@ export function slotOnHostClock(start: unknown, zone: HostZone): { startMs: numb
     return { startMs, date: new Date(y, mon - 1, d), time: w.time };
 }
 
-/** Whether moving `edited` to its new day and time would overlap another stored meeting. */
+/** Whether moving `edited` to its new day and time, at its own length, would overlap another stored meeting. */
 export function slotOccupied(
-    edited: Pick<MeetingSlot, 'id' | 'date' | 'time'>, meetings: Pick<MeetingSlot, 'id' | 'startMs'>[], zone: HostZone,
+    edited: Pick<MeetingSlot, 'id' | 'date' | 'time' | 'lengthMs'>, meetings: Pick<MeetingSlot, 'id' | 'startMs' | 'lengthMs'>[], zone: HostZone,
 ): boolean {
     const start = meetingStart(edited, zone);
     if (start === null) return false;
-    return isTaken(start, meetings.filter(m => m.id !== edited.id).map(m => ({ start: isoInstant(m.startMs) })));
+    const others = meetings.filter(m => m.id !== edited.id)
+        .map(m => ({ start: isoInstant(m.startMs), end: isoInstant(m.startMs + (m.lengthMs ?? MEETING_MS)) }));
+    return isTaken(start, others, edited.lengthMs ?? MEETING_MS);
 }
 
 /**

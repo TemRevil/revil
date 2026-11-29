@@ -20,10 +20,11 @@
  *  - On an open day a visitor may also propose a custom time - outside the preset hours
  *    is the point of it - on the picker's 15-minute grid, as long as it is on one of the
  *    owner's working days (their date), 30+ minutes away and not already taken.
- *  - Every meeting lasts an hour, so a time is taken when it would overlap a stored
- *    meeting, not only when it starts at the same minute. A busy block from the owner's
- *    own Google Calendar is stored the same way with its `end`, and takes every time
- *    whose hour would touch it.
+ *  - A meeting lasts an hour unless it stores its own `end` (the owner can book a
+ *    longer or shorter one), so a time is taken when it would overlap a stored meeting,
+ *    not only when it starts at the same minute. A busy block from the owner's own
+ *    Google Calendar is stored the same way with its `end`, and takes every time whose
+ *    hour would touch it.
  *  - The owner's clock is a HostZone: an IANA zone name follows daylight saving, so its
  *    offset is worked out for each instant; a bare number is a fixed UTC offset.
  */
@@ -42,7 +43,7 @@ export interface AvailabilityConfig {
  */
 export interface BookedSlot {
     start?: unknown;
-    /** A busy block's end, as an ISO instant. Absent on a meeting: it lasts an hour. */
+    /** Where it ends, as an ISO instant: a busy block's end, or a meeting not an hour long. Absent: an hour. */
     end?: unknown;
 }
 
@@ -64,8 +65,12 @@ const CUSTOM_GRID_MINUTES = 15;
 
 export const DAY_MS = 86400000;
 const HOUR_MS = 3600000;
-/** How long every meeting lasts. */
+/** How long a meeting lasts unless it stores its own end. Every public booking is this long. */
 export const MEETING_MS = HOUR_MS;
+/** The shortest and longest meeting the owner can book. */
+export const MIN_MEETING_MINUTES = 15;
+export const MAX_MEETING_MINUTES = 480;
+export const MAX_MEETING_MS = MAX_MEETING_MINUTES * 60000;
 
 /**
  * The owner's clock. An IANA zone name ("Africa/Cairo") follows daylight saving, so the
@@ -258,8 +263,8 @@ export function zoneRecord(zone: HostZone): { timeZone: string | null; utcOffset
 }
 
 /**
- * When a stored slot ends: a busy block's own end, else an hour after it starts. An end
- * that can't be read, or isn't after the start, counts as a one-hour meeting.
+ * When a stored slot ends: its own end, else an hour after it starts. An end that can't
+ * be read, or isn't after the start, counts as a one-hour meeting.
  */
 export function slotEnd(m: BookedSlot | null | undefined): number | null {
     const at = slotStart(m);
@@ -268,17 +273,23 @@ export function slotEnd(m: BookedSlot | null | undefined): number | null {
     return end !== null && end > at ? end : at + MEETING_MS;
 }
 
-/** Whether a one-hour meeting starting at startMs would overlap a stored slot. */
-function overlapsStored(startMs: number, meetings: BookedSlot[]): boolean {
+/** How long a stored meeting lasts, or null when its start can't be read. */
+export function meetingLength(m: BookedSlot | null | undefined): number | null {
+    const at = slotStart(m);
+    return at === null ? null : (slotEnd(m) as number) - at;
+}
+
+/** Whether a meeting of lengthMs starting at startMs would overlap a stored slot. */
+function overlapsStored(startMs: number, meetings: BookedSlot[], lengthMs = MEETING_MS): boolean {
     return meetings.some((m) => {
         const at = slotStart(m);
-        return at !== null && at < startMs + MEETING_MS && (slotEnd(m) as number) > startMs;
+        return at !== null && at < startMs + lengthMs && (slotEnd(m) as number) > startMs;
     });
 }
 
-/** Whether a one-hour meeting starting at startMs would overlap one already stored. */
-export function isTaken(startMs: number, meetings: BookedSlot[]): boolean {
-    return overlapsStored(startMs, meetings);
+/** Whether a meeting of lengthMs (an hour unless said) starting at startMs would overlap one already stored. */
+export function isTaken(startMs: number, meetings: BookedSlot[], lengthMs = MEETING_MS): boolean {
+    return overlapsStored(startMs, meetings, lengthMs);
 }
 
 /** A stored meeting (or busy block) that has not ended yet. One that can't be read never counts. */
