@@ -18,7 +18,7 @@ async function seed(path: string, data: Record<string, unknown> = { v: 1 }) {
 }
 
 const PUBLIC_DOCS = [
-    'Projects/p1', 'Tags/t1', 'Settings/Account', 'Settings/Availability', 'Settings/BookedSlots',
+    'Projects/p1', 'Tags/t1', 'Tags/Contributors/Profiles/c1', 'Settings/Account', 'Settings/Availability', 'Settings/BookedSlots',
     'Settings/BookPage', 'Settings/Developer', 'Settings/HandledProjects', 'Settings/Tech Stack',
 ];
 
@@ -31,6 +31,8 @@ const ENTRY_DOCS = [
 const PRIVATE_DOCS = [
     'Settings/Canary', 'Settings/MCP', 'Settings/Hero/sub/x', 'Treasury/settings', 'Spark/memory', ...ENTRY_DOCS,
     'Analytics/Totals', 'Analytics/Links/Items/l1', 'Analytics/Sessions/Items/s1', 'McpAudit/e1', 'MailJobs/j1', 'Anything/else',
+    // Only the tag lists and contributor profiles are public, not anything else filed under Tags.
+    'Tags/Tags/Hidden/x',
 ];
 
 describe('public portfolio documents', () => {
