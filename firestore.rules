@@ -28,7 +28,13 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
     
-    match /Tags/{document=**} {
+    // Tags/Tags (the tag list), Tags/Contributors and each contributor profile are
+    // public; nothing else filed under Tags is.
+    match /Tags/{tagDoc} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /Tags/Contributors/Profiles/{profileId} {
       allow read: if true;
       allow write: if isAdmin();
     }
