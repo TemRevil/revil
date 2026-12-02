@@ -16,13 +16,14 @@ import { appAuth } from '../../lib/appAuth';
 const storage = getStorage(app);
 import {
     CURRENCIES, CURRENCY_SYMBOL, TreasuryData, TreasuryProject, TreasuryExpense, TreasuryReceipt,
-    DEFAULT_CONFIG, computeTotals, buildDailySeries, buildInsights, formatMoney, projectBalance,
-    projectReceived, projectPaymentStatus, buildHtmlReport, fetchLiveRates, TreasuryIncome, convert,
-    Insight, InsightAction, InsightIcon, InsightTone, actionableCount,
+    DEFAULT_CONFIG, computeTotals, buildDailySeries, formatMoney, projectBalance,
+    projectReceived, projectPaymentStatus, fetchLiveRates, TreasuryIncome, convert,
     projectNextPaymentDate, TreasuryAccount, accountBalance, accountActivityCount, accountsTotal, accountOptions,
     hasInstallments, installmentMonthlyAmount, installmentsPaidCount, projectContractTotal,
     ProjectStatus, PROJECT_STATUSES, statusMeta, isFinished, isOngoing, normalizeProject,
 } from '../../lib/treasury';
+import { buildInsights, actionableCount, type Insight, type InsightAction, type InsightIcon, type InsightTone } from '../../lib/treasuryInsights';
+import { buildHtmlReport } from '../../lib/treasuryReport';
 import RollingNumber from '../../ui/RollingNumber';
 import MTreasuryEntry from './TreasuryEntry';
 import MReceipt from './Receipt';
