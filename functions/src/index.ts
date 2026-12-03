@@ -29,5 +29,5 @@ export { trackSession } from "./analytics.js";
 // every deployed function keeps its name.
 export { notifyCanaryMessage, notifyCanaryMeeting } from "./siteNotices.js";
 export { submitContact, bookMeeting, syncMeeting } from "./publicForms.js";
-export { mirrorTreasuryProjects, cleanupAttachments, refreshCalendarBusy } from "./scheduledJobs.js";
+export { mirrorTreasuryProjects, stampIncomeRates, stampSpendingRates, cleanupAttachments, refreshCalendarBusy } from "./scheduledJobs.js";
 export { retryMailJob, notifyLogin, sendReceipt, sendReply, llm } from "./ownerActions.js";

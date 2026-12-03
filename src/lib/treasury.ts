@@ -13,7 +13,7 @@
 
 import {
     type Currency, type Rates, type PaymentStatus,
-    DEFAULT_RATES, convert, projectReceived, excludedAccountIds,
+    DEFAULT_RATES, convert, entryAmount, projectReceived, excludedAccountIds,
     hasInstallments, installmentMonthlyAmount,
     projectPaymentStatus, ymd, accountBalance,
 } from './money';
@@ -161,6 +161,8 @@ export interface TreasuryExpense {
     clientPaid?: boolean;         // the client/customer covered it - recorded only, not my spending, never pulled from an account
     attachments?: string[];       // optional: receipt/proof image download URLs
     notes?: string;
+    rates?: Rates;                // the rates on `date`, stamped by the stamp*Rates functions
+    ratesDate?: string;           // the date those rates are for; a changed `date` gets new ones
     createdAt: number;
 }
 
@@ -176,6 +178,8 @@ export interface TreasuryIncome {
     attachments?: string[];       // optional: receipt/proof image download URLs
     monthlyPayment?: boolean;     // true = this IS a monthly retainer's payment (advances the project's schedule)
     note?: string;
+    rates?: Rates;                // the rates on `date`, stamped by the stamp*Rates functions
+    ratesDate?: string;           // the date those rates are for; a changed `date` gets new ones
     createdAt: number;
 }
 
@@ -501,13 +505,13 @@ export function buildDailySeries(data: TreasuryData): DaySeriesPoint[] {
     for (const i of (data.income || [])) {
         if (i.accountId && excluded.has(i.accountId)) continue;
         const day = toDay(i.date, i.createdAt);
-        if (day) earned[day] = (earned[day] || 0) + convert(i.amount || 0, i.currency, cur, rates);
+        if (day) earned[day] = (earned[day] || 0) + entryAmount(i, cur, rates);
     }
     for (const e of data.expenses) {
         if (e.clientPaid) continue;
         if (e.accountId && excluded.has(e.accountId)) continue;
         const day = toDay(e.date, e.createdAt);
-        if (day) spent[day] = (spent[day] || 0) + convert(e.amount || 0, e.currency, cur, rates);
+        if (day) spent[day] = (spent[day] || 0) + entryAmount(e, cur, rates);
     }
 
     const days = Array.from(new Set([...Object.keys(earned), ...Object.keys(spent)])).filter(Boolean).sort();

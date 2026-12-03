@@ -1,5 +1,5 @@
 import { Banknote, ChevronRight, Lightbulb, Paperclip, Pencil, Receipt } from 'lucide-react';
-import { convert, formatMoney, isFinished, TreasuryReceipt } from '../../lib/treasury';
+import { entryAmount, formatMoney, isFinished, TreasuryReceipt } from '../../lib/treasury';
 import type { Insight, InsightAction } from '../../lib/treasuryInsights';
 import RollingNumber from '../../ui/RollingNumber';
 import { INSIGHT_ICONS, localDayKey, TONE_COLOR, type TreasuryState } from './useTreasury';
@@ -126,7 +126,7 @@ export function treasuryView(s: TreasuryState) {
 
     // Net of a day's rows in the display currency, + a friendly header label.
     const dayNet = (rows: TreasuryState['moneyRows']) => rows.reduce((s, r) => {
-        const amt = convert(r.raw.amount || 0, r.raw.currency, cur, data.config.rates);
+        const amt = entryAmount(r.raw, cur, data.config.rates);
         if (r.t === 'income') return s + amt;
         if (r.raw.clientPaid) return s; // client-paid: not my money
         return s - amt;
