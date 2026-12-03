@@ -13,6 +13,7 @@ import { RATE_LIMITS } from "./limits.js";
 import { MAIL_JOBS, jobId } from "./outbox.js";
 import { attachmentPath, busyBlocks } from "./forms.js";
 import { COLLECTIONS } from "./collections.js";
+import { rateStampDay, ratesOn } from "./money.js";
 import { AVAILABILITY, CALENDAR_BUSY, DAY_MS, db, messages, ourBucket, queue, refreshBookedSlots, type MessageDoc } from "./siteCore.js";
 
 // =====================================================================
@@ -43,6 +44,40 @@ export const mirrorTreasuryProjects = onDocumentWritten(
     });
   },
 );
+
+// =====================================================================
+//  2d-2. stampIncomeRates / stampSpendingRates - stamp each income and expense with the exchange rates
+//      of its own date, whoever wrote it (the dashboard, Spark or the MCP tools), so
+//      later rate moves never change what past money was worth (see entryAmount).
+//      A changed date gets new rates; an entry already stamped for its date is left
+//      alone, which also ends the second run this write itself causes.
+// =====================================================================
+async function stampRates(ref: FirebaseFirestore.DocumentReference, after: Record<string, unknown> | undefined): Promise<void> {
+  const day = rateStampDay(after);
+  if (!day) return;
+  const rates = await ratesOn(day);
+  if (!rates) {
+    console.warn(`No exchange rates found for ${day}; ${ref.path} keeps today's rates until scripts/fill-entry-rates.mjs runs.`);
+    return;
+  }
+  await db.runTransaction(async (tx) => {
+    const now = await tx.get(ref);
+    // The entry may have been deleted or re-dated while the rates were being fetched.
+    if (!now.exists || rateStampDay(now.data()) !== day) return;
+    tx.update(ref, { rates, ratesDate: day });
+  });
+}
+
+const stampEntryRates = (col: string) => onDocumentWritten(
+  { document: `${col}/{entryId}`, region: "us-central1" },
+  async (event) => {
+    const after = event.data?.after;
+    if (!after?.exists) return;
+    await stampRates(after.ref, after.data());
+  },
+);
+export const stampIncomeRates = stampEntryRates(COLLECTIONS.treasuryIncome);
+export const stampSpendingRates = stampEntryRates(COLLECTIONS.treasurySpendings);
 
 // =====================================================================
 //  2e. cleanupAttachments - the daily sweep:

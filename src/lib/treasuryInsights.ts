@@ -1,5 +1,5 @@
 /** The Treasury Suggestions panel: what it notices in the books, and how loudly it asks. */
-import { type Currency, accountBalance, computeTotals, convert, excludedAccountIds, formatMoney, hasInstallments, installmentMonthlyAmount, projectBalance, projectPaymentStatus, projectReceived, ymd } from './money';
+import { type Currency, accountBalance, computeTotals, convert, entryAmount, excludedAccountIds, formatMoney, hasInstallments, installmentMonthlyAmount, projectBalance, projectPaymentStatus, projectReceived, ymd } from './money';
 import { type TreasuryData, type TreasuryProject, accountsTotal, installmentsPaidCount, isFinished, isOngoing, projectNextPaymentDate } from './treasury';
 
 // ---------------------------------------------------------------------------
@@ -251,7 +251,7 @@ export function buildInsights(data: TreasuryData): Insight[] {
     // Runway: what the accounts hold, against what the last quarter actually burned.
     const recentSpend = data.expenses
         .filter(e => !e.clientPaid && (daysBetween(e.date, now) ?? 999) <= 90)
-        .reduce((s, e) => s + convert(e.amount || 0, e.currency, cur, rates), 0);
+        .reduce((s, e) => s + entryAmount(e, cur, rates), 0);
     const monthlyBurn = recentSpend / 3;
     const liquid = accounts.length ? accountsTotal(data) : 0;
     const runwayMonths = monthlyBurn > 0 ? liquid / monthlyBurn : 0;
@@ -299,7 +299,7 @@ export function buildInsights(data: TreasuryData): Insight[] {
     const excluded = excludedAccountIds(data.accounts);
     const monthTotal = (key: string) => income
         .filter(i => monthOf(i.date) === key && !(i.accountId && excluded.has(i.accountId)))
-        .reduce((s, i) => s + convert(i.amount || 0, i.currency, cur, rates), 0);
+        .reduce((s, i) => s + entryAmount(i, cur, rates), 0);
     if (now.getDate() >= 10) {
         const mine = monthTotal(monthOf(today));
         const theirs = monthTotal(lastMonthKey);

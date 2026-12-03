@@ -9,7 +9,7 @@
  */
 import {
     type Currency, type MoneyIncome, type MoneyProject, type Rates,
-    convert, formatMoney, hasInstallments, legacyPaid, projectContractTotal, projectPayments, projectReceived,
+    convert, entryAmount, formatMoney, hasInstallments, legacyPaid, projectContractTotal, projectPayments, projectReceived,
 } from './money';
 import { escapeHtml as esc } from './html';
 import { ACCENT, C, emailShell } from './emailShell';
@@ -130,7 +130,7 @@ export function receiptPaymentRows<T extends MoneyIncome>(
             const one = onePayment(p);
             const rows: ReceiptPaymentRow<T>[] = (one ? all.slice(-1) : all).map(i => ({
                 date: i.date || '',
-                amount: convert(i.amount || 0, i.currency, cur, rates),
+                amount: entryAmount(i, cur, rates),
                 project: p.name || 'Project',
                 entry: i,
             }));
