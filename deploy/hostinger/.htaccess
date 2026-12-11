@@ -70,7 +70,7 @@ RewriteRule ^ - [R=404,L]
   # same page as Markdown. FilesMatch sees the file name, so this is "/" (index.html) and
   # not share.html. The page and its Markdown form share an address, so both vary on Accept.
   <FilesMatch "^index\.html$">
-    Header always set Link "<https://temrevil.com/llms.txt>; rel=\"describedby\"; type=\"text/plain\", <https://temrevil.com/index.md>; rel=\"alternate\"; type=\"text/markdown\""
+    Header always set Link '<https://temrevil.com/llms.txt>; rel="describedby"; type="text/plain", <https://temrevil.com/index.md>; rel="alternate"; type="text/markdown"'
     Header always append Vary Accept
   </FilesMatch>
   <FilesMatch "^index\.md$">
