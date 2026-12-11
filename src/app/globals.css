@@ -562,14 +562,17 @@ html[data-lite] .blob-container { display: none; }
   outline: none;
 }
 
-/* The privacy line under the navbar: quiet, but still readable (--text-muted meets
-   contrast on both themes) and a real link with a visible focus ring. */
+/* The about, contact and legal links under the navbar: quiet, but still readable
+   (--text-muted meets contrast on both themes) and real links with a visible focus ring. */
 .main-dock {
   bottom: calc(24px + env(safe-area-inset-bottom, 0px));
 }
 
-.privacy-line {
+.page-line {
   bottom: calc(7px + env(safe-area-inset-bottom, 0px));
+  gap: 4px;
+}
+.page-line a {
   color: var(--text-muted);
   opacity: 0.8;
   text-decoration: none;
@@ -581,8 +584,8 @@ html[data-lite] .blob-container { display: none; }
   text-shadow: 0 0 6px var(--bg-primary), 0 0 2px var(--bg-primary);
   transition: opacity 0.3s ease, color 0.3s ease;
 }
-.privacy-line:hover { opacity: 1; color: var(--text-primary); text-decoration: underline; text-underline-offset: 2px; }
-.privacy-line:focus-visible { opacity: 1; outline: 2px solid #C46532; outline-offset: 2px; }
+.page-line a:hover { opacity: 1; color: var(--text-primary); text-decoration: underline; text-underline-offset: 2px; }
+.page-line a:focus-visible { opacity: 1; outline: 2px solid #C46532; outline-offset: 2px; }
 
 .nav-tooltip {
   /* position is set inline via portal (fixed + left/bottom) */

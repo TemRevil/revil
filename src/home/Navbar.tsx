@@ -6,6 +6,7 @@ import useDockOpen from '../hooks/useDockOpen';
 import { PHONE_QUERY } from '../lib/device';
 import { useHydrated } from '../hooks/useHydrated';
 import useMediaQuery from '../hooks/useMediaQuery';
+import { PAGE_LINKS } from '../lib/pageLinks';
 
 /** Follows the <html> class the theme lives in. */
 const onThemeChange = (change: () => void) => {
@@ -408,13 +409,16 @@ const Navbar = ({ onNavigate, currentSection = 'home', onOpenContact, isContactO
                 </div>
             </div>
         </nav>
-        {/* One quiet line under the bar: what the site records, and the terms. */}
-        <a
-            href="/privacy"
-            className="privacy-line fixed left-1/2 -translate-x-1/2 z-50 text-[11px] leading-none whitespace-nowrap"
+        {/* One quiet line under the bar: the about, contact and legal pages (lib/pageLinks),
+            plain links so a crawler reads them in the page's own HTML. */}
+        <nav
+            aria-label="About, contact and legal"
+            className="page-line fixed left-1/2 -translate-x-1/2 z-50 flex items-center text-[11px] leading-none whitespace-nowrap"
         >
-            Privacy &amp; terms
-        </a>
+            {PAGE_LINKS.map(({ href, label }) => (
+                <a key={href} href={href}>{label}</a>
+            ))}
+        </nav>
         </>
     );
 };

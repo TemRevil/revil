@@ -17,12 +17,15 @@ const CURTAIN_KEY = 'pj-curtain';
 
 const trim = (path: string) => path.replace(/\/+$/, '') || '/';
 
-/** The standalone pages, in the top bar's order: the projects (list and each project), then privacy. */
+/** The standalone pages, in the top bar's order: the projects (list and each project), then privacy, then the pages the end of each links to. */
 const rank = (path: string) => {
     const p = trim(path);
     if (p === '/projects') return { at: 1, depth: 0 };
     if (/^\/projects\/[^/]+$/.test(p)) return { at: 1, depth: 1 };
     if (p === '/privacy') return { at: 2, depth: 0 };
+    if (p === '/about') return { at: 3, depth: 0 };
+    if (p === '/contact') return { at: 4, depth: 0 };
+    if (p === '/terms') return { at: 5, depth: 0 };
     return null;
 };
 
@@ -40,19 +43,22 @@ export function curtainSide(from: string, to: string): Side | null {
 }
 
 /**
- * The name of the page a link opens, written on the curtain before it goes: the two
- * fixed pages by their address, a project by the link's `data-page-title` or its text
+ * The name of the page a link opens, written on the curtain before it goes: the fixed
+ * pages by their address, a project by the link's `data-page-title` or its text
  * (the project cards' title links).
  */
 export function nextTitle(path: string, link: { dataset: DOMStringMap; textContent: string | null }) {
     const p = trim(path);
     if (p === '/projects') return 'Projects';
     if (p === '/privacy') return 'Privacy & terms';
+    if (p === '/about') return 'About';
+    if (p === '/contact') return 'Contact';
+    if (p === '/terms') return 'Terms';
     return (link.dataset.pageTitle || link.textContent || '').trim();
 }
 
 /**
- * The homepage's curtain, between the standalone pages (/projects, each project, /privacy).
+ * The homepage's curtain, between the standalone pages (/projects, each project, /privacy, /about, /contact, /terms).
  * A link to another of them sweeps the curtain over this page and writes the next page's
  * name on it, so the reader sees where they are going. The next page then opens under
  * the same curtain with its name already there (an inline script in the layout's <head>

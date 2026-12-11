@@ -21,7 +21,9 @@ import { fileURLToPath } from 'node:url';
 
 const BEGIN = '# CSP:BEGIN';
 const END = '# CSP:END';
-const HEADER_RE = /^(\s*)Header always set Content-Security-Policy "([^"]*)"\s*$/m;
+// [ \t]*, not \s*: a trailing \s* would swallow the newline after the line and glue the
+// "# CSP:END" marker onto the last </FilesMatch>, which Apache refuses (500 on every request).
+const HEADER_RE = /^([ \t]*)Header always set Content-Security-Policy "([^"]*)"[ \t]*$/m;
 const EXECUTABLE = new Set(['', 'text/javascript', 'application/javascript', 'module']);
 
 /** The sha256 sources of the inline scripts a browser would run in this page. */

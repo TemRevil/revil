@@ -46,8 +46,10 @@ export const LOCATION = 'El Mansoura (El Mansourah), Dakahlia, Egypt';
 
 const PERSON_ID = `${SITE_URL}/#person`;
 const WEBSITE_ID = `${SITE_URL}/#website`;
+const ORGANIZATION_ID = `${SITE_URL}/#organization`;
 export const personRef = { '@id': PERSON_ID };
 export const websiteRef = { '@id': WEBSITE_ID };
+export const organizationRef = { '@id': ORGANIZATION_ID };
 
 export const baseGraph = [
     {
@@ -63,6 +65,7 @@ export const baseGraph = [
         homeLocation: { '@type': 'Place', name: 'El Mansoura, Dakahlia, Egypt' },
         address: { '@type': 'PostalAddress', addressLocality: 'El Mansoura', addressRegion: 'Dakahlia', addressCountry: 'EG' },
         nationality: { '@type': 'Country', name: 'Egypt' },
+        worksFor: organizationRef,
         sameAs: Object.values(SOCIAL_PROFILES),
         knowsAbout: [
             'Frontend engineering', 'React', 'Next.js', 'TypeScript', 'Firebase', 'Tailwind CSS',
@@ -76,6 +79,30 @@ export const baseGraph = [
                 name: 'Frontend Development & AI Integration',
                 description: 'Custom web applications built with React, Next.js, TypeScript and Firebase: motion-rich UI, AI features and performance work.',
             },
+        },
+    },
+    {
+        // The freelance practice behind the site, under the name people book him by. An
+        // Organization, not a LocalBusiness: he works remotely and no one visits a
+        // premises. No legalName: the site states none.
+        '@type': 'Organization',
+        '@id': ORGANIZATION_ID,
+        name: SITE_NAME,
+        alternateName: 'Temrevil',
+        url: SITE_URL,
+        logo: { '@type': 'ImageObject', url: `${SITE_URL}/icon-512.webp`, width: 512, height: 512 },
+        image: `${SITE_URL}${PORTRAIT}`,
+        description: PERSON_DESCRIPTION,
+        founder: personRef,
+        email: EMAIL,
+        address: { '@type': 'PostalAddress', addressLocality: 'El Mansoura', addressRegion: 'Dakahlia', addressCountry: 'EG' },
+        areaServed: 'Worldwide',
+        sameAs: Object.values(SOCIAL_PROFILES),
+        contactPoint: {
+            '@type': 'ContactPoint',
+            contactType: 'sales',
+            email: EMAIL,
+            url: `${SITE_URL}/book`,
         },
     },
     {

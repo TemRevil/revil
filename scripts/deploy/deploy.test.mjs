@@ -60,6 +60,14 @@ describe.skipIf(!hasBash)('release activation and rollback', () => {
     expect(readFileSync(join(base(), 'backups', backup, 'public_html', 'index.html'), 'utf8')).toBe('old site');
   });
 
+  it('lets a file the release ships under .well-known replace the live copy of it', () => {
+    write(live('.well-known', 'mcp', 'server-card.json'), 'stale card');
+    stageArchive({ 'index.html': 'new site', '.well-known/mcp/server-card.json': 'fresh card' });
+    expect(run('activate.sh').status).toBe(0);
+    expect(readFileSync(live('.well-known', 'mcp', 'server-card.json'), 'utf8')).toBe('fresh card');
+    expect(readFileSync(live('.well-known', 'acme.txt'), 'utf8')).toBe('verify');
+  });
+
   it('does nothing the second time once the release is live', () => {
     stageArchive({ 'index.html': 'new site' });
     expect(run('activate.sh').status).toBe(0);

@@ -5,6 +5,8 @@ import { EMAIL } from '../../lib/siteProfile';
 import StandaloneBar from '../../standalone/StandaloneBar';
 import PageTitle from '../../standalone/PageTitle';
 import Contents from '../../standalone/Contents';
+import PageLinks from '../../standalone/PageLinks';
+import TermsList from '../../standalone/Terms';
 import '../../standalone/standalone.css';
 import '../../standalone/pageTransition.css';
 import '../../standalone/privacy.css';
@@ -75,13 +77,7 @@ const SECTIONS: { id: string; title: string; body: ReactNode }[] = [
     {
         id: 'terms',
         title: 'Terms',
-        body: (
-            <ul>
-                <li>The work shown here belongs to its authors and clients. Ask before reusing it.</li>
-                <li>Project links lead to other sites, which have their own terms.</li>
-                <li>The site is offered as it is. Please don&apos;t misuse the forms or try to break the site.</li>
-            </ul>
-        ),
+        body: <TermsList />,
     },
 ];
 
@@ -108,6 +104,7 @@ export default function Privacy() {
                                 </section>
                             ))}
                             <p className="pv-note">Last updated October 2026.</p>
+                            <PageLinks current="/privacy" />
                         </article>
                     </div>
                 </main>

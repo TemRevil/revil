@@ -1,0 +1,46 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
+  "name": "com.temrevil/revil-portfolio",
+  "version": "1.2.0",
+  "description": "Private admin MCP server for the Revil portfolio (temrevil.com). Owner sign-in only.",
+  "title": "Revil Portfolio",
+  "websiteUrl": "https://temrevil.com",
+  "icons": [
+    { "src": "https://temrevil.com/icon.svg", "mimeType": "image/svg+xml", "sizes": ["any"] },
+    { "src": "https://temrevil.com/icon-512.webp", "mimeType": "image/webp", "sizes": ["512x512"] }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.temrevil.com/",
+      "supportedProtocolVersions": ["2025-11-25", "2025-06-18", "2025-03-26"]
+    }
+  ],
+  "protocolVersion": "2025-11-25",
+  "serverInfo": {
+    "name": "revil-portfolio",
+    "title": "Revil Portfolio",
+    "version": "1.2.0"
+  },
+  "iconUrl": "https://temrevil.com/icon-512.webp",
+  "transport": {
+    "type": "streamable-http",
+    "endpoint": "https://mcp.temrevil.com/"
+  },
+  "capabilities": {
+    "tools": {}
+  },
+  "authentication": {
+    "required": true,
+    "schemes": ["oauth2"]
+  },
+  "instructions": "Owner-only. This is the portfolio owner's private admin server, not a public API. Connect with an MCP client that supports OAuth 2.1 (dynamic client registration, PKCE S256): the owner signs in with Google and approves the client, and without that every request is refused with 401. Scopes: mcp:read (read tools) and mcp:write (tools that change data or send email, available only while the owner has writes enabled). The tools a connection sees depend on what the owner granted, so list them with tools/list.",
+  "tools": ["dynamic"],
+  "_meta": {
+    "com.temrevil/oauth": {
+      "protectedResourceMetadata": "https://mcp.temrevil.com/.well-known/oauth-protected-resource",
+      "authorizationServerMetadata": "https://mcp.temrevil.com/.well-known/oauth-authorization-server",
+      "scopes": ["mcp:read", "mcp:write"]
+    }
+  }
+}

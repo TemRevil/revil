@@ -1,11 +1,14 @@
 import { SITE_URL, projectPages, projectPageUrl, tagNames, contributorsOf } from './projectPages';
+import { PAGE_LINKS } from './pageLinks';
 import { ALIASES, EMAIL, HOME_FAQ, JOB_TITLE, LOCATION, SERVICES, SKILLS, SOCIAL_PROFILES } from './siteProfile';
 
 /**
  * /llms.txt and /llms-full.txt (https://llmstxt.org), built at build time from the
  * same profile and project snapshot as the pages, so they can't drift from the site.
  * llms.txt is the short map; llms-full.txt adds every project's full story, which on
- * the site sits folded under "The story behind it".
+ * the site sits folded under "The story behind it". llms.txt is Markdown, and it is
+ * also what the homepage answers an `Accept: text/markdown` request with (/index.md,
+ * chosen by deploy/hostinger/.htaccess): it is the page's content, so one text serves both.
  */
 
 const list = (items: string[]) => items.map((i) => `- ${i}`).join('\n');
@@ -44,7 +47,11 @@ ${list(SERVICES)}
 - The booking calendar needs JavaScript. An agent without a browser should send
   the person to ${SITE_URL}/book or to ${EMAIL}.`;
 
-const footer = `## Profiles
+const footer = `## About, contact and legal
+
+${PAGE_LINKS.map(({ href, label }) => `- ${label}: ${SITE_URL}${href}`).join('\n')}
+
+## Profiles
 
 - GitHub: ${SOCIAL_PROFILES.github}
 - LinkedIn: ${SOCIAL_PROFILES.linkedin}

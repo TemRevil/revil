@@ -5,6 +5,13 @@ RewriteEngine On
 RewriteCond %{HTTP_HOST} ^www\.temrevil\.com$ [NC]
 RewriteRule ^ https://temrevil.com%{REQUEST_URI} [R=301,L]
 
+# Markdown for agents: a client that lists text/markdown in Accept gets the homepage as
+# Markdown (index.md, written at build from the same text as llms.txt). "/" is a directory,
+# so this has to come before the "serve real files" rule below, which would stop there.
+# A browser never lists text/markdown. The response varies on Accept (see Vary below).
+RewriteCond %{HTTP:Accept} text/markdown [NC]
+RewriteRule ^$ index.md [L]
+
 # Map extensionless routes to their exported `.html` file. The static export emits
 # pages as `mcp-login.html` (not `mcp-login/index.html`), but a bare `/mcp-login`
 # request gets a 301 to `/mcp-login/`, which the host then serves as a directory →
@@ -18,11 +25,14 @@ RewriteCond %{REQUEST_FILENAME} -f [OR]
 RewriteCond %{REQUEST_FILENAME} -d
 RewriteRule ^ - [L]
 
-# A share link is temrevil.com/<code>, one segment shaped like a link code (the same
-# rule the recorder and trackSession use). It gets share.html, the app shell marked
-# noindex (scripts/share-shell.mjs), which reads the code. Only the server knows which
-# codes exist, so an unknown code still opens the site, unindexed.
-RewriteRule ^[A-Za-z0-9_-]{4,32}/?$ share.html [L]
+# A share link is temrevil.com/<code>, one segment shaped like a link code. The dashboard
+# makes every code exactly 8 letters and digits (createLink in dashboard/trails/useTrails),
+# so only that shape gets share.html, the app shell marked noindex (scripts/share-shell.mjs),
+# which reads the code. (The recorder and trackSession accept 4 to 32 characters and
+# hyphens; this rule is narrower on purpose, so /terms-of-nothing or /does-not-exist is a
+# 404 and not the app.) Only the server knows which codes exist, so an unknown 8-character
+# code still opens the site, unindexed.
+RewriteRule ^[A-Za-z0-9]{8}/?$ share.html [L]
 
 # Every other address is a real 404, with the site's own 404 page.
 ErrorDocument 404 /404.html
@@ -55,6 +65,17 @@ RewriteRule ^ - [R=404,L]
   # Force HTTPS for two years incl. subdomains; opt into browser preload lists.
   # Defends an admin-dashboard site against SSL-strip / protocol-downgrade attacks.
   Header always set Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+
+  # The homepage advertises its machine-readable twins (RFC 8288 Link): llms.txt, and the
+  # same page as Markdown. FilesMatch sees the file name, so this is "/" (index.html) and
+  # not share.html. The page and its Markdown form share an address, so both vary on Accept.
+  <FilesMatch "^index\.html$">
+    Header always set Link "<https://temrevil.com/llms.txt>; rel=\"describedby\"; type=\"text/plain\", <https://temrevil.com/index.md>; rel=\"alternate\"; type=\"text/markdown\""
+    Header always append Vary Accept
+  </FilesMatch>
+  <FilesMatch "^index\.md$">
+    Header always append Vary Accept
+  </FilesMatch>
 </IfModule>
 
 # ── MIME types ──
@@ -62,11 +83,13 @@ RewriteRule ^ - [R=404,L]
   # Serve the PWA manifest with the correct type (Apache defaults it to text/plain,
   # which some browsers reject for <link rel="manifest">).
   AddType application/manifest+json .webmanifest
+  # The homepage's Markdown form (index.md).
+  AddType "text/markdown; charset=utf-8" .md
 </IfModule>
 
 # ── Compression (smaller payloads -> faster load -> better Core Web Vitals/SEO) ──
 <IfModule mod_deflate.c>
-  AddOutputFilterByType DEFLATE text/html text/plain text/css text/xml
+  AddOutputFilterByType DEFLATE text/html text/plain text/markdown text/css text/xml
   AddOutputFilterByType DEFLATE application/javascript application/x-javascript
   AddOutputFilterByType DEFLATE application/json application/manifest+json
   AddOutputFilterByType DEFLATE application/xml application/rss+xml
@@ -90,7 +113,17 @@ RewriteRule ^ - [R=404,L]
     Header set Cache-Control "public, max-age=604800"
   </FilesMatch>
   # Always-fresh: app shell + SEO/crawler + manifest files (no version hash).
-  <FilesMatch "\.(html|xml|txt|json|webmanifest)$">
+  <FilesMatch "\.(html|xml|txt|md|json|webmanifest)$">
     Header set Cache-Control "public, max-age=0, must-revalidate"
+  </FilesMatch>
+  # The MCP server card (/.well-known/mcp/server-card.json) is public, read-only metadata
+  # that browser-based MCP clients and registries fetch: open CORS, and an hour's cache
+  # (after the rule above, so this one wins for it).
+  <FilesMatch "^server-card\.json$">
+    Header set Cache-Control "public, max-age=3600"
+    Header always set Access-Control-Allow-Origin "*"
+    Header always set Access-Control-Allow-Methods "GET"
+    Header always set Access-Control-Allow-Headers "Content-Type, If-None-Match"
+    Header always set Access-Control-Expose-Headers "ETag"
   </FilesMatch>
 </IfModule>

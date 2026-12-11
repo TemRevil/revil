@@ -66,6 +66,11 @@ describe('buildHtaccess', () => {
         expect(out).toContain('Header always set X-Frame-Options "DENY"');
     });
 
+    it('keeps the CSP:END marker on its own line (Apache reads "</FilesMatch># CSP:END" as a broken directive and answers 500)', () => {
+        const out = buildHtaccess(dist({ 'index.html': '<script>one()</script>' }), TEMPLATE);
+        expect(out).toMatch(/<\/FilesMatch>\n\s*# CSP:END/);
+    });
+
     it('refuses a template without the CSP block', () => {
         const root = dist({ 'index.html': '<p>hi</p>' });
         expect(() => buildHtaccess(root, 'RewriteEngine On\n')).toThrow(/CSP:BEGIN/);

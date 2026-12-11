@@ -2,6 +2,7 @@ import { preload } from 'react-dom'
 import HomeApp from './HomeApp'
 import '../standalone/pageTransition.css'
 import { projectPages } from '../lib/projectPages'
+import { PAGE_LINKS } from '../lib/pageLinks'
 import { baseGraph, homeGraph, jsonLd, HOME_FAQ, JOB_TITLE, SERVICES, SKILLS, SOCIAL_PROFILES } from '../lib/siteProfile'
 
 // A server component on purpose: the <noscript> copy below is built from the project
@@ -74,6 +75,9 @@ export default function Page() {
             <ul>
               <li><a href="/book">Book a free 60 minute call</a></li>
               <li><a href="/projects">All projects</a></li>
+              {PAGE_LINKS.map(({ href, label }) => (
+                <li key={href}><a href={href}>{label}</a></li>
+              ))}
               {projectPages.map((p) => (
                 <li key={p.slug}><a href={`/projects/${p.slug}`}>{p.name}</a></li>
               ))}

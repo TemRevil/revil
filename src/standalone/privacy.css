@@ -111,3 +111,26 @@
 @media (prefers-reduced-motion: reduce) {
   .toc-link { transition: none; }
 }
+
+/* The links to the other about, contact and legal pages, at the end of each of them. */
+.pv-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-top: 36px;
+  padding-top: 20px;
+  border-top: 1px solid var(--section-border);
+  font-size: 14px;
+}
+.pv-more a {
+  color: var(--text-muted);
+  text-decoration: none;
+  text-underline-offset: 3px;
+}
+.pv-more a:hover { color: var(--text-primary); text-decoration: underline; }
+.pv-more a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.pv-article .pv-note + .pv-more { margin-top: 20px; }

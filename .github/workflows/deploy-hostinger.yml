@@ -43,6 +43,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The sitemap's <lastmod> is each page's last commit date (src/lib/lastModified.ts);
+          # a shallow clone would give every page the clone's one commit, so it needs history.
+          fetch-depth: 0
 
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -120,6 +124,8 @@ jobs:
           name: site-dist
           path: dist
           if-no-files-found: error
+          # dist/.well-known (the MCP server card) is a hidden folder, which an upload leaves out by default.
+          include-hidden-files: true
 
   deploy:
     needs: validate

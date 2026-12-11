@@ -42,10 +42,11 @@ if [ ! -f "$STAGE/index.html" ]; then
   exit 1
 fi
 
-# Domain verification files live only on the server.
+# Domain verification files live only on the server. -n keeps the release's own copy of
+# a file that is in both (the MCP server card ships with the site), so a deploy can update it.
 if [ -d "$LIVE/.well-known" ]; then
   mkdir -p "$STAGE/.well-known"
-  cp -a "$LIVE/.well-known/." "$STAGE/.well-known/"
+  cp -an "$LIVE/.well-known/." "$STAGE/.well-known/"
 fi
 
 BACKUP="$BACKUPS/$(date +%Y%m%d%H%M%S)"
